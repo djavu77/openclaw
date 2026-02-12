@@ -42,6 +42,7 @@ import {
   resolveDiscordUserAllowed,
   resolveGroupDmAllow,
 } from "./allow-list.js";
+import { evaluateChimeIn } from "./chime-in-eval.js";
 import {
   formatDiscordUserTag,
   resolveDiscordSystemLocation,
@@ -405,6 +406,7 @@ export async function preflightDiscordMessage(
     surface: "discord",
   });
   const hasControlCommandInMessage = hasControlCommand(baseText, params.cfg);
+  const chimeInConfig = channelConfig?.chimeIn ?? guildInfo?.chimeIn;
 
   if (!isDirectMessage) {
     const ownerAllowList = normalizeDiscordAllowList(params.allowFrom, [
