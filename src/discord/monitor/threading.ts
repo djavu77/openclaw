@@ -336,9 +336,14 @@ export function resolveDiscordReplyDeliveryPlan(params: {
     replyTarget = deliverTarget;
   }
   const allowReference = deliverTarget === originalReplyTarget;
+  const effectiveReplyToMode = allowReference ? params.replyToMode : "off";
   const replyReference = createReplyReferencePlanner({
-    replyToMode: allowReference ? params.replyToMode : "off",
-    existingId: params.threadChannel ? params.messageId : undefined,
+    replyToMode: effectiveReplyToMode,
+    // In thread channels, existingId is the messageId used as message_reference
+    // which creates a quote header. When replyToMode is off, skip it so messages
+    // are posted to the thread without quoting.
+    existingId:
+      params.threadChannel && effectiveReplyToMode !== "off" ? params.messageId : undefined,
     startId: params.messageId,
     allowReference,
   });
