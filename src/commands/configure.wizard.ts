@@ -8,6 +8,7 @@ import type {
 import { formatCliCommand } from "../cli/command-format.js";
 import { readConfigFileSnapshot, resolveGatewayPort, writeConfigFile } from "../config/config.js";
 import { logConfigUpdated } from "../config/logging.js";
+import { ensureWebAppBuilt } from "../gateway/server-web-app.js";
 import { ensureControlUiAssetsBuilt } from "../infra/control-ui-assets.js";
 import { defaultRuntime } from "../runtime.js";
 import { note } from "../terminal/note.js";
@@ -169,13 +170,60 @@ async function promptWebToolsConfig(
   };
 }
 
+async function promptEngineConfig(
+  nextConfig: OpenClawConfig,
+  runtime: RuntimeEnv,
+): Promise<OpenClawConfig> {
+  const currentEngine = nextConfig.agents?.engine ?? "aisdk";
+
+  note(
+    [
+      "Ironclaw supports two LLM engines for agent orchestration:",
+      "",
+      "• AI SDK (default): Vercel's AI SDK v6 - modern, flexible, supports AI Gateway",
+      "• pi-agent: Original implementation - battle-tested, full feature set",
+      "",
+      "Both engines emit compatible events, so UI and channels work with either.",
+    ].join("\n"),
+    "LLM Engine",
+  );
+
+  const engineChoice = guardCancel(
+    await select<"aisdk" | "pi-agent">({
+      message: "Which LLM engine should Ironclaw use?",
+      options: [
+        {
+          value: "aisdk",
+          label: "AI SDK (recommended)",
+          hint: "Vercel AI SDK v6 - supports AI Gateway, multiple providers",
+        },
+        {
+          value: "pi-agent",
+          label: "pi-agent (legacy)",
+          hint: "Original implementation - stable, proven",
+        },
+      ],
+      initialValue: currentEngine,
+    }),
+    runtime,
+  );
+
+  return {
+    ...nextConfig,
+    agents: {
+      ...nextConfig.agents,
+      engine: engineChoice,
+    },
+  };
+}
+
 export async function runConfigureWizard(
   opts: ConfigureWizardParams,
   runtime: RuntimeEnv = defaultRuntime,
 ) {
   try {
     printWizardHeader(runtime);
-    intro(opts.command === "update" ? "OpenClaw update wizard" : "OpenClaw configure");
+    intro(opts.command === "update" ? "Ironclaw update wizard" : "Ironclaw configure");
     const prompter = createClackPrompter();
 
     const snapshot = await readConfigFileSnapshot();
@@ -316,6 +364,10 @@ export async function runConfigureWizard(
 
       if (selected.includes("model")) {
         nextConfig = await promptAuthConfig(nextConfig, runtime, prompter);
+      }
+
+      if (selected.includes("engine")) {
+        nextConfig = await promptEngineConfig(nextConfig, runtime);
       }
 
       if (selected.includes("web")) {
@@ -540,6 +592,12 @@ export async function runConfigureWizard(
       }
     }
 
+    const webAppResult = await ensureWebAppBuilt(runtime, {
+      webAppConfig: nextConfig.gateway?.webApp,
+    });
+    if (!webAppResult.ok && webAppResult.message) {
+      runtime.error(webAppResult.message);
+    }
     const controlUiAssets = await ensureControlUiAssetsBuilt(runtime);
     if (!controlUiAssets.ok && controlUiAssets.message) {
       runtime.error(controlUiAssets.message);

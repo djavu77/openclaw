@@ -10,7 +10,7 @@
     "openai": "^6.21.0"
   },
   "devDependencies": {
-    "openclaw": "workspace:*"
+    "ironclaw": "workspace:*"
   },
   "openclaw": {
     "extensions": [

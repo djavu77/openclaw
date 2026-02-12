@@ -524,9 +524,6 @@ export function subscribeEmbeddedPiSession(params: SubscribeEmbeddedPiSessionPar
   };
 
   const emitReasoningStream = (text: string) => {
-    if (!state.streamReasoning || !params.onReasoningStream) {
-      return;
-    }
     const formatted = formatReasoningMessage(text);
     if (!formatted) {
       return;
@@ -534,25 +531,26 @@ export function subscribeEmbeddedPiSession(params: SubscribeEmbeddedPiSessionPar
     if (formatted === state.lastStreamedReasoning) {
       return;
     }
-    // Compute delta: new text since the last emitted reasoning.
-    // Guard against non-prefix changes (e.g. trim/format altering earlier content).
-    const prior = state.lastStreamedReasoning ?? "";
-    const delta = formatted.startsWith(prior) ? formatted.slice(prior.length) : formatted;
+    // Compute delta before updating state
+    const prev = state.lastStreamedReasoning ?? "";
+    const delta = formatted.startsWith(prev) ? formatted.slice(prev.length) : formatted;
     state.lastStreamedReasoning = formatted;
 
-    // Broadcast thinking event to WebSocket clients in real-time
-    emitAgentEvent({
-      runId: params.runId,
-      stream: "thinking",
-      data: {
-        text: formatted,
-        delta,
-      },
-    });
+    // Always emit as agent event so NDJSON/SSE consumers (e.g. --stream-json, web UI) receive thinking
+    if (delta && params.runId) {
+      emitAgentEvent({
+        runId: params.runId,
+        stream: "thinking",
+        data: { delta, text: formatted },
+      });
+    }
 
-    void params.onReasoningStream({
-      text: formatted,
-    });
+    // Callback-based emission (TUI, messaging channels) still guarded by streamReasoning
+    if (state.streamReasoning && params.onReasoningStream) {
+      void params.onReasoningStream({
+        text: formatted,
+      });
+    }
   };
 
   const resetForCompactionRetry = () => {
