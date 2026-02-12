@@ -532,8 +532,18 @@ const ERROR_PATTERNS = {
     "resource_exhausted",
     "usage limit",
   ],
-  overloaded: [/overloaded_error|"type"\s*:\s*"overloaded_error"/i, "overloaded"],
-  timeout: ["timeout", "timed out", "deadline exceeded", "context deadline exceeded"],
+  overloaded: [
+    /overloaded_error|"type"\s*:\s*"overloaded_error"|负载(?:已经)?达到上限/i,
+    "overloaded",
+  ],
+  timeout: [
+    "timeout",
+    "timed out",
+    "deadline exceeded",
+    "context deadline exceeded",
+    "request ended without sending any chunks",
+    "stream ended before first chunk",
+  ],
   billing: [
     /\b402\b/,
     "payment required",
@@ -697,15 +707,16 @@ export function classifyFailoverReason(raw: string): FailoverReason | null {
   if (isImageSizeError(raw)) {
     return null;
   }
-  if (isTransientHttpError(raw)) {
-    // Treat transient 5xx provider failures as retryable transport issues.
-    return "timeout";
-  }
   if (isRateLimitErrorMessage(raw)) {
     return "rate_limit";
   }
   if (isOverloadedErrorMessage(raw)) {
     return "rate_limit";
+  }
+  if (isTransientHttpError(raw)) {
+    // Treat transient 5xx provider failures as retryable transport issues,
+    // but only after explicit rate-limit/overload classification.
+    return "timeout";
   }
   if (isCloudCodeAssistFormatError(raw)) {
     return "format";
