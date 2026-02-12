@@ -165,6 +165,23 @@ describe("resolveMatrixSessionKey", () => {
     );
   });
 
+  it("ignores whitespace-only threadRootId", () => {
+    const resolved = resolveMatrixSessionKey({
+      sessionScope: "room",
+      route: {
+        agentId: "main",
+        sessionKey: "agent:main:matrix:channel:!room:example.org",
+      },
+      threadRootId: "   ",
+      isDirectMessage: false,
+    });
+
+    expect(resolved).toEqual({
+      sessionKey: "agent:main:matrix:channel:!room:example.org",
+      parentSessionKey: undefined,
+    });
+  });
+
   it("normalizes agentId to lowercase when sessionScope is agent", () => {
     const resolved = resolveMatrixSessionKey({
       sessionScope: "agent",
@@ -382,5 +399,21 @@ describe("createMatrixRoomMessageHandler", () => {
 
     expect(recordInboundSession).toHaveBeenCalledTimes(1);
     expect(dispatchReplyFromConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses trimmed thread root while preserving case in recorded session key", async () => {
+    mockFetchEventSummary.mockResolvedValueOnce(null);
+
+    const { handler, event, recordInboundSession } = createHandlerHarness();
+    event.content["m.relates_to"].event_id = "  $ThreadRoot:Example.Org  ";
+
+    await handler(roomId, event);
+
+    expect(recordInboundSession).toHaveBeenCalledTimes(1);
+    const call = recordInboundSession.mock.calls[0]?.[0];
+    expect(call?.sessionKey).toBe(
+      "agent:main:matrix:channel:!room:example.org:thread:$ThreadRoot:Example.Org",
+    );
+    expect(call?.ctx?.ParentSessionKey).toBe("agent:main:matrix:channel:!room:example.org");
   });
 });

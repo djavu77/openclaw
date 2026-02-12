@@ -70,6 +70,11 @@ export type MatrixMonitorHandlerParams = {
   getMemberDisplayName: (roomId: string, userId: string) => Promise<string>;
 };
 
+function normalizeMatrixThreadRootId(threadRootId?: string | null): string | undefined {
+  const normalized = (threadRootId ?? "").trim();
+  return normalized || undefined;
+}
+
 export function resolveMatrixSessionKey(params: {
   sessionScope?: "room" | "agent";
   route: { agentId: string; sessionKey: string };
@@ -80,7 +85,8 @@ export function resolveMatrixSessionKey(params: {
     params.sessionScope === "agent"
       ? `agent:${params.route.agentId.trim().toLowerCase() || "main"}:matrix:main`
       : params.route.sessionKey;
-  const threadRootId = (params.threadRootId ?? "").trim();
+  // Important: trim whitespace only; preserve original case in Matrix event IDs.
+  const threadRootId = normalizeMatrixThreadRootId(params.threadRootId);
   if (!threadRootId || params.isDirectMessage) {
     return { sessionKey: baseSessionKey, parentSessionKey: undefined };
   }
@@ -445,7 +451,7 @@ export function createMatrixRoomMessageHandler(params: MatrixMonitorHandlerParam
       const messageId = event.event_id ?? "";
       const replyToEventId = content["m.relates_to"]?.["m.in_reply_to"]?.event_id;
       const rawThreadRootId = resolveMatrixThreadRootId({ event, content });
-      const threadRootId = rawThreadRootId?.trim() || undefined;
+      const threadRootId = normalizeMatrixThreadRootId(rawThreadRootId);
       const threadTarget = resolveMatrixThreadTarget({
         threadReplies,
         messageId,
