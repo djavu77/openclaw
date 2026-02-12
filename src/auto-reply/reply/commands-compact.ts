@@ -18,7 +18,6 @@ async function resolveCompactModel(params: {
   cfg: OpenClawConfig;
   provider: string;
   model: string;
-  workspaceDir: string;
 }): Promise<{ provider: string; model: string }> {
   const result = await runWithModelFallback({
     cfg: params.cfg,
@@ -91,7 +90,6 @@ export const handleCompactCommand: CommandHandler = async (params) => {
     cfg: params.cfg,
     provider: params.provider,
     model: params.model,
-    workspaceDir: params.workspaceDir,
   });
   const result = await compactEmbeddedPiSession({
     sessionId,

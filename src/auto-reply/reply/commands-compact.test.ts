@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { OpenClawConfig } from "../../config/config.js";
 import type { HandleCommandsParams } from "./commands-types.js";
 
 vi.mock("../../agents/pi-embedded.js", () => ({
@@ -60,7 +61,7 @@ describe("handleCompactCommand", () => {
     const params: HandleCommandsParams = {
       ctx: { CommandBody: "/compact" } as HandleCommandsParams["ctx"],
       commandSource: "/compact",
-      cfg: {},
+      cfg: {} as OpenClawConfig,
       command: {
         commandBodyNormalized: "/compact",
         channel: "test-channel",
